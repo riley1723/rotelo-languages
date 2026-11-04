@@ -41,7 +41,7 @@ Riley Nicholson, developer of Rotelo · [LinkedIn](https://www.linkedin.com/in/r
 
 ## What it runs, stores and sends
 
-- **Runs** no programs on your computer. The app (`app/index.html`) is a single, readable web page that Claude publishes as a private artifact in your own Claude account. The scheduler, the sentence check and the exports all run inside that page.
+- **Runs** no programs on your computer. The app (`app/index.html`, plus three images) is a single, readable web page that Claude publishes as a private artifact in your own Claude account. The scheduler, the sentence check and the exports all run inside that page.
 - **Stores** your settings, words, review history, quizzes and quiz notes in that artifact's built-in storage, in your Claude account. Only you can change it, and it stays private unless you share the page yourself.
 - **Sends** your words and quiz answers to Claude (via the artifact's built-in "ask Claude" feature) when you ask the app to write cards, build a quiz or give feedback, and the text or images from files you choose to upload (files are opened inside the page; only the text, or page images for scanned PDFs, is sent). This uses your own Claude account and usage, and the app asks your permission the first time.
 - **Loads** open-source file readers (pdf.js, mammoth, SheetJS, JSZip) from the cdnjs public library, only when you upload a PDF, Word file, spreadsheet or zip.

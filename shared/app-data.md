@@ -1,6 +1,6 @@
 # The learner's Rotelo Languages app
 
-Each learner has their own **Rotelo Languages** app: an artifact (a private page in their Claude account) built from this plugin's `app/index.html`. The app stores everything in the artifact's database. You read and write that same database from chat with the artifact tools, so the app and the chat always agree.
+Each learner has their own **Rotelo Languages** app: an artifact (a private page in their Claude account) built from this plugin's `app/` folder (`index.html` plus three images). The app stores everything in the artifact's database. You read and write that same database from chat with the artifact tools, so the app and the chat always agree.
 
 ## Finding it
 
@@ -8,7 +8,8 @@ List the learner's artifacts (`list_artifacts`) and take the one titled exactly 
 
 ## Creating it (first time only)
 
-1. Publish `<plugin root>/app/index.html` as a new artifact: files `[{as: "index.html", path: "<plugin root>/app/index.html"}]`, title `Rotelo Languages`, icon `language`.
+1. Publish the app as a new artifact with `publish_files`, title `Rotelo Languages`, icon `language`, and these four files (all in `<plugin root>/app/`):
+   `[{as: "index.html", path: "<plugin root>/app/index.html"}, {as: "bg-left.webp", path: "<plugin root>/app/bg-left.webp"}, {as: "bg-right.webp", path: "<plugin root>/app/bg-right.webp"}, {as: "logo.webp", path: "<plugin root>/app/logo.webp"}]`
 2. Declare its capabilities with exactly:
    `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "sample": {"images": true}, "downloads": true}`
    - `db` lets the page save the learner's words; only the owner can change them.
@@ -29,7 +30,7 @@ To turn it off again they just switch it off in Settings. Remove the `mcp` entry
 
 ## Keeping it up to date
 
-The app writes its version to `coach/app` (`{version}`). If it's older than this plugin's `app/index.html` (search that file for `APP_VERSION`), offer to update. Updating means republishing the same artifact (same slug, `base_version` from `get_artifact`) with the new `app/index.html`. Keep the page's current capabilities as they are (`read_declaration`): don't add or remove Notion during an update. The learner's data stays: it lives in the database, not the page.
+The app writes its version to `coach/app` (`{version}`). If it's older than this plugin's `app/index.html` (search that file for `APP_VERSION`), offer to update. Updating means republishing the same artifact (same slug, `base_version` from `get_artifact`) with `publish_files` and the same four files as when creating it (`index.html`, `bg-left.webp`, `bg-right.webp`, `logo.webp`). Keep the page's current capabilities as they are (`read_declaration`): don't add or remove Notion during an update. The learner's data stays: it lives in the database, not the page.
 
 ## Data layout
 
