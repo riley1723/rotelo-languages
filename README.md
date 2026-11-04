@@ -23,6 +23,16 @@ Some features:
 - **Backups.** Download a backup file, and optionally keep an automatic backup page in your Notion. Restore from either in Settings.
 - **Export** to Anki, Quizlet, or most other flashcard apps.
 
+## Screenshots
+
+![Today screen with reviews due, a 7-day streak and the words that keep tripping you up](screenshots/today.png)
+
+![New fill-in-the-blank cards built only from words you already know, ready to check before saving](screenshots/new-cards.png)
+
+![Reviewing a card: you typed the answer right, and each rating shows when you'll see it next](screenshots/review.png)
+
+![A personalised quiz question with instant feedback](screenshots/quiz.png)
+
 ## A note from the developer
 
 Hi, I'm Riley! I'm currently trying (and struggling) to learn Spanish and found that I was using Claude to help me make flashcards for a clunky external app and then quiz me weekly. I made Rotelo to package all of this in one app that sits within Claude, hopefully it helps you too!
@@ -38,7 +48,7 @@ Riley Nicholson, developer of Rotelo · [LinkedIn](https://www.linkedin.com/in/r
 - **Notion (optional, off by default).** The app has no access to Notion unless you ask Claude to turn on Notion backup. If you do, and switch on "Back up to Notion" in Settings, the app writes a copy of your data (settings, words, review history, quizzes) to one private page called "Rotelo Languages backup" in your Notion, through your own Notion connection in Claude, and reads it back only when you press Restore. Claude asks your permission first.
 - **Feedback (optional).** There's a small Feedback button in the corner and a box in Settings. Pressing Send opens the developer's Google Form in a new tab with your message (and, if you leave the box ticked, the app version and the language you're learning) filled in. Nothing is sent unless you press Submit on that form.
 
-Nothing is sent anywhere else: no other services, no analytics.
+Nothing is sent anywhere else: no other services, no analytics. Full details are in the [privacy policy](PRIVACY.md).
 
 ## Third-party code
 
