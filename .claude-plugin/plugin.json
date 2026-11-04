@@ -1,0 +1,23 @@
+{
+  "name": "rotelo-languages",
+  "displayName": "Rotelo Languages",
+  "version": "0.12.2",
+  "description": "Rotelo Languages: a vocabulary trainer for whatever you learn from (Pimsleur, Duolingo, classes). Gives you your own app inside Claude: add words from text or files and get fill-in-the-blank cards built only from words you know, review with FSRS spaced repetition, take personalised quizzes, import Anki decks with their schedules, and export to Anki or Quizlet. Nothing to install.",
+  "author": {
+    "name": "Riley Nicholson",
+    "url": "https://www.linkedin.com/in/riley-nicholson1723"
+  },
+  "license": "MIT",
+  "keywords": [
+    "anki",
+    "cloze",
+    "duolingo",
+    "flashcards",
+    "fsrs",
+    "language learning",
+    "pimsleur",
+    "rotelo",
+    "spaced repetition",
+    "vocabulary"
+  ]
+}

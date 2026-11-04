@@ -1,0 +1,61 @@
+# Rotelo Languages
+
+A language learning app that sits alongside whatever you learn from (Duolingo, Pimsleur, Babbel, a class or a textbook).
+
+1. Your course teaches the words.
+2. Add or upload them to Rotelo Languages to make smart flashcards and personalised quizzes.
+
+## What you get
+
+Download this plugin and ask Claude to set up Rotelo in a new chat. That's it!
+
+Claude will build your own **Rotelo Languages app**: a private page in your Claude account that works in the Claude desktop app, on the web and on your phone. It will sit in the 'Artifacts' section within Claude.
+
+Some features:
+
+- **Add words.** Paste the words from today's lesson, or drag in files: screenshots, PDFs, Word documents, whatever format you like. Claude turns every new word into a card. Choose basic cards or fill-in-the-blank cards, and Rotelo recommends one based on how many words you know. Fill-in-the-blank sentences use **only words you already know** around the blank, so you'll actually be able to guess! There are clues as well, if you're struggling.
+- **Tell Rotelo how well you already know words you are importing.** Mark words as new, seen a few times, fairly well or well, and they start at the right point in the schedule instead of all landing in today's review. Or add them as known words with no card.
+- **Move from Anki without losing progress.** Import an Anki deck package (.apkg) and every card keeps its review history and next due date. Quizlet exports and spreadsheets work too!
+- **Streak.** A daily streak on the home screen for every day you hit your review goal!
+- **Review.** Flashcards with Again / Hard / Good / Easy buttons, each showing when you'll see the card next. Scheduling uses FSRS-6, the open-source scientifically backed memory algorithm used by other flashcard apps like Anki. When you finish, Claude gives you a short note on the words you missed.
+- **Choose how you review.** Change in settings so that you say what cards mean in your native language, translate to your target language, or mix it up!
+- **Personalised quiz.** Say what's been hardest to remember. Claude builds a quiz on exactly that plus your most-missed words. When you finish, it marks it, moves missed words into today's review, and gives you a short review of the pattern behind your mistakes. Past quizzes stay in a Previous quizzes tab.
+- **Backups.** Download a backup file, and optionally keep an automatic backup page in your Notion. Restore from either in Settings.
+- **Export** to Anki, Quizlet, or most other flashcard apps.
+
+## A note from the developer
+
+Hi, I'm Riley! I'm currently trying (and struggling) to learn Spanish and found that I was using Claude to help me make flashcards for a clunky external app and then quiz me weekly. I made Rotelo to package all of this in one app that sits within Claude, hopefully it helps you too!
+
+Riley Nicholson, developer of Rotelo · [LinkedIn](https://www.linkedin.com/in/riley-nicholson1723)
+
+## What it runs, stores and sends
+
+- **Runs** no programs on your computer. The app (`app/index.html`) is a single, readable web page that Claude publishes as a private artifact in your own Claude account. The scheduler, the sentence check and the exports all run inside that page.
+- **Stores** your settings, words, review history, quizzes and quiz notes in that artifact's built-in storage, in your Claude account. Only you can change it, and it stays private unless you share the page yourself.
+- **Sends** your words and quiz answers to Claude (via the artifact's built-in "ask Claude" feature) when you ask the app to write cards, build a quiz or give feedback, and the text or images from files you choose to upload (files are opened inside the page; only the text, or page images for scanned PDFs, is sent). This uses your own Claude account and usage, and the app asks your permission the first time.
+- **Loads** open-source file readers (pdf.js, mammoth, SheetJS, JSZip) from the cdnjs public library, only when you upload a PDF, Word file, spreadsheet or zip.
+- **Notion (optional, off by default).** The app has no access to Notion unless you ask Claude to turn on Notion backup. If you do, and switch on "Back up to Notion" in Settings, the app writes a copy of your data (settings, words, review history, quizzes) to one private page called "Rotelo Languages backup" in your Notion, through your own Notion connection in Claude, and reads it back only when you press Restore. Claude asks your permission first.
+- **Feedback (optional).** There's a small Feedback button in the corner and a box in Settings. Pressing Send opens the developer's Google Form in a new tab with your message (and, if you leave the box ticked, the app version and the language you're learning) filled in. Nothing is sent unless you press Submit on that form.
+
+Nothing is sent anywhere else: no other services, no analytics.
+
+## Third-party code
+
+The app bundles [fzstd](https://github.com/101arrowz/fzstd) (MIT, © 2020 Arjun Barrett) to open newer Anki deck files, and loads pdf.js, mammoth, SheetJS and JSZip from cdnjs when needed.
+
+## Course content
+
+The plugin contains no course material. It only works with the words you give it, and it stores vocabulary (word and meaning), never lesson dialogue or transcripts.
+
+## Requirements
+
+A paid Claude plan (Pro, Max, Team or Enterprise), which plugins need. It works in claude.ai, the Claude desktop app and the mobile apps.
+
+## Scheduling details
+
+FSRS-6 with its published default parameters, 90% target retention and whole-day intervals (no same-day learning steps, no fuzz on review intervals). Verified to give the same schedules as the official `py-fsrs` library configured the same way.
+
+## License
+
+MIT. See `LICENSE`.
