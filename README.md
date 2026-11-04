@@ -25,13 +25,13 @@ Some features:
 
 ## Screenshots
 
-![Today screen with reviews due, a 7-day streak and the words that keep tripping you up](screenshots/today.png)
+![Today screen with reviews due, a 7-day streak and the words that keep tripping you up](https://raw.githubusercontent.com/riley1723/rotelo-languages/assets/screenshots/today.png)
 
-![New fill-in-the-blank cards built only from words you already know, ready to check before saving](screenshots/new-cards.png)
+![New fill-in-the-blank cards built only from words you already know, ready to check before saving](https://raw.githubusercontent.com/riley1723/rotelo-languages/assets/screenshots/new-cards.png)
 
-![Reviewing a card: you typed the answer right, and each rating shows when you'll see it next](screenshots/review.png)
+![Reviewing a card: you typed the answer right, and each rating shows when you'll see it next](https://raw.githubusercontent.com/riley1723/rotelo-languages/assets/screenshots/review.png)
 
-![A personalised quiz question with instant feedback](screenshots/quiz.png)
+![A personalised quiz question with instant feedback](https://raw.githubusercontent.com/riley1723/rotelo-languages/assets/screenshots/quiz.png)
 
 ## A note from the developer
 
