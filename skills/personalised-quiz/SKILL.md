@@ -29,6 +29,8 @@ If this is a scheduled run and nobody answers, build the quiz from the strugglin
   - `form`: pick the right conjugation or agreement from 3–4 options
 - Sentences use only known words around the tested item.
 - Each question has a one-sentence `explain`, `word` (what's tested), `card_id` (when it tests a card; else empty), and `accept` (other correct answers; may be empty).
+- Never put English, a translation or a hint in brackets in `prompt`. Put a short English clue in `hint` instead; the app shows it only when the learner taps Clue. (A `type` question's prompt is the English phrase to translate, which is fine.)
+- Don't worry about where the right option sits in `options`: the app shuffles them, and it forgives small spelling slips in typed answers.
 
 ## 4. Put it in the app
 
@@ -37,7 +39,7 @@ Save a new document `quizzes/q-<unix milliseconds>` with:
 ```json
 {"title": "Spanish quiz · 9 Nov", "focus": "ser vs estar, linking words",
  "hardest": "<what they said>", "created": "<ISO timestamp>", "status": "pending", "source": "chat",
- "questions": [{"type": "mc", "prompt": "...", "options": ["..."], "answer": "...", "accept": [],
+ "questions": [{"type": "mc", "prompt": "...", "hint": "", "options": ["..."], "answer": "...", "accept": [],
                 "explain": "...", "card_id": "", "word": "..."}]}
 ```
 

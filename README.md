@@ -16,7 +16,8 @@ Some features:
 - **Add words.** Paste the words from today's lesson, or drag in files: screenshots, PDFs, Word documents, whatever format you like. Claude turns every new word into a card. Choose basic cards or fill-in-the-blank cards, and Rotelo recommends one based on how many words you know. Fill-in-the-blank sentences use **only words you already know** around the blank, so you'll actually be able to guess! There are clues as well, if you're struggling.
 - **Tell Rotelo how well you already know words you are importing.** Mark words as new, seen a few times, fairly well or well, and they start at the right point in the schedule instead of all landing in today's review. Or add them as known words with no card.
 - **Move from Anki without losing progress.** Import an Anki deck package (.apkg) and every card keeps its review history and next due date. Quizlet exports and spreadsheets work too!
-- **Streak.** A daily streak on the home screen for every day you hit your review goal!
+- **Streak.** A daily streak on the home screen for every day you hit your review goal! Clearing everything due counts too, and days with nothing due don't break it.
+- **Daily reminder.** Ask Claude to remind you at a time you choose, and you'll get a notification only if you haven't reviewed yet.
 - **Review.** Flashcards with Again / Hard / Good / Easy buttons, each showing when you'll see the card next. Scheduling uses FSRS-6, the open-source scientifically backed memory algorithm used by other flashcard apps like Anki. When you finish, Claude gives you a short note on the words you missed.
 - **Choose how you review.** Change in settings so that you say what cards mean in your native language, translate to your target language, or mix it up!
 - **Personalised quiz.** Say what's been hardest to remember. Claude builds a quiz on exactly that plus your most-missed words. When you finish, it marks it, moves missed words into today's review, and gives you a short review of the pattern behind your mistakes. Past quizzes stay in a Previous quizzes tab.
@@ -41,11 +42,12 @@ Riley Nicholson, developer of Rotelo · [LinkedIn](https://www.linkedin.com/in/r
 
 ## What it runs, stores and sends
 
-- **Runs** no programs on your computer. The app (`app/index.html`, plus three images) is a single, readable web page that Claude publishes as a private artifact in your own Claude account. The scheduler, the sentence check and the exports all run inside that page.
+- **Runs** no programs on your computer. The app (`app/`: an HTML page, plain readable JavaScript and CSS files, and three images) is a readable web page that Claude publishes as a private artifact in your own Claude account. The scheduler, the sentence check and the exports all run inside that page.
 - **Stores** your settings, words, review history, quizzes and quiz notes in that artifact's built-in storage, in your Claude account. Only you can change it, and it stays private unless you share the page yourself.
 - **Sends** your words and quiz answers to Claude (via the artifact's built-in "ask Claude" feature) when you ask the app to write cards, build a quiz or give feedback, and the text or images from files you choose to upload (files are opened inside the page; only the text, or page images for scanned PDFs, is sent). This uses your own Claude account and usage, and the app asks your permission the first time.
 - **Loads** open-source file readers (pdf.js, mammoth, SheetJS, JSZip) from the cdnjs public library, only when you upload a PDF, Word file, spreadsheet or zip.
 - **Notion (optional, off by default).** The app has no access to Notion unless you ask Claude to turn on Notion backup. If you do, and switch on "Back up to Notion" in Settings, the app writes a copy of your data (settings, words, review history, quizzes) to one private page called "Rotelo Languages backup" in your Notion, through your own Notion connection in Claude, and reads it back only when you press Restore. Claude asks your permission first.
+- **Daily reminder (optional, off by default).** If you ask for one, Claude creates a scheduled task in your Claude account that checks the app's storage once a day and notifies you if reviews are waiting. Nothing is sent outside Claude.
 - **Feedback (optional).** There's a small Feedback button in the corner and a box in Settings. Pressing Send opens the developer's Google Form in a new tab with your message (and, if you leave the box ticked, the app version and the language you're learning) filled in. Nothing is sent unless you press Submit on that form.
 
 Nothing is sent anywhere else: no other services, no analytics. Full details are in the [privacy policy](PRIVACY.md).

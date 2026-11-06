@@ -1,6 +1,6 @@
 # The learner's Rotelo Languages app
 
-Each learner has their own **Rotelo Languages** app: an artifact (a private page in their Claude account) built from this plugin's `app/` folder (`index.html` plus three images). The app stores everything in the artifact's database. You read and write that same database from chat with the artifact tools, so the app and the chat always agree.
+Each learner has their own **Rotelo Languages** app: an artifact (a private page in their Claude account) built from the readable files in this plugin's `app/` folder. The app stores everything in the artifact's database. You read and write that same database from chat with the artifact tools, so the app and the chat always agree.
 
 ## Finding it
 
@@ -8,8 +8,8 @@ List the learner's artifacts (`list_artifacts`) and take the one titled exactly 
 
 ## Creating it (first time only)
 
-1. Publish the app as a new artifact with `publish_files`, title `Rotelo Languages`, icon `language`, and these four files (all in `<plugin root>/app/`):
-   `[{as: "index.html", path: "<plugin root>/app/index.html"}, {as: "bg-left.webp", path: "<plugin root>/app/bg-left.webp"}, {as: "bg-right.webp", path: "<plugin root>/app/bg-right.webp"}, {as: "logo.webp", path: "<plugin root>/app/logo.webp"}]`
+1. Publish the app as a new artifact with `publish_files`, title `Rotelo Languages`, icon `language`, and every file in `<plugin root>/app/`, each served at its own name:
+   `[{as: "index.html", path: "<plugin root>/app/index.html"}, {as: "style.css", path: "<plugin root>/app/style.css"}, {as: "fsrs.js", path: "<plugin root>/app/fsrs.js"}, {as: "files.js", path: "<plugin root>/app/files.js"}, {as: "vendor-fzstd.js", path: "<plugin root>/app/vendor-fzstd.js"}, {as: "anki.js", path: "<plugin root>/app/anki.js"}, {as: "app.js", path: "<plugin root>/app/app.js"}, {as: "bg-left.webp", path: "<plugin root>/app/bg-left.webp"}, {as: "bg-right.webp", path: "<plugin root>/app/bg-right.webp"}, {as: "logo.webp", path: "<plugin root>/app/logo.webp"}]`
 2. Declare its capabilities with exactly:
    `{"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "sample": {"images": true}, "downloads": true}`
    - `db` lets the page save the learner's words; only the owner can change them.
@@ -30,7 +30,7 @@ To turn it off again they just switch it off in Settings. Remove the `mcp` entry
 
 ## Keeping it up to date
 
-The app writes its version to `coach/app` (`{version}`). If it's older than this plugin's `app/index.html` (search that file for `APP_VERSION`), offer to update. Updating means republishing the same artifact (same slug, `base_version` from `get_artifact`) with `publish_files` and the same four files as when creating it (`index.html`, `bg-left.webp`, `bg-right.webp`, `logo.webp`). Keep the page's current capabilities as they are (`read_declaration`): don't add or remove Notion during an update. The learner's data stays: it lives in the database, not the page.
+The app writes its version to `coach/app` (`{version}`). If it's older than this plugin's `app/index.html` (search that file for `APP_VERSION`), offer to update. Updating means republishing the same artifact (same slug, `base_version` from `get_artifact`) with `publish_files` and every file in `<plugin root>/app/`, as when creating it. Keep the page's current capabilities as they are (`read_declaration`): don't add or remove Notion during an update. The learner's data stays: it lives in the database, not the page.
 
 ## Data layout
 
@@ -38,9 +38,9 @@ Paths are `collection/document`. Every write to an existing document needs `ifVe
 
 | Path | Holds |
 |---|---|
-| `coach/profile` | `target_language`, `native_language`, `variety`, `sources` (list), `card_style` (cloze \| basic \| mixed: the type last chosen in the app's Add words screen), `basic_direction` (production \| recognition \| mixed: how reviews ask, for every card. Production = see English, say the target language; for fill-in-the-blank cards, fill the gap. Recognition = see the target language, give the English; for fill-in-the-blank cards, the whole sentence is shown and the learner gives its meaning), `new_cards_per_day`, `deck_name`, `created`, `answer_mode` (type \| flip), `backup_notion` (bool), `backup_reminder` (bool), `streak_goal` (reviews a day that count toward the streak, default 10) |
+| `coach/profile` | `target_language`, `native_language`, `variety`, `sources` (list), `card_style` (cloze \| basic \| mixed: the type last chosen in the app's Add words screen), `reminder_time` (HH:MM, 24-hour, the learner's local time), `reminder_on` (bool: a daily reminder scheduled task exists), `basic_direction` (production \| recognition \| mixed: how reviews ask, for every card. Production = see English, say the target language; for fill-in-the-blank cards, fill the gap. Recognition = see the target language, give the English; for fill-in-the-blank cards, the whole sentence is shown and the learner gives its meaning), `new_cards_per_day`, `deck_name`, `created`, `answer_mode` (type \| flip), `backup_notion` (bool), `backup_reminder` (bool), `streak_goal` (reviews a day that count toward the streak, default 10) |
 | `cards/<id>` | one word each (see below) |
-| `days/<YYYY-MM-DD>` | that day's review tally, updated after every rating: `reviewed`, `again`, `hard`, `good`, `easy`, `missed` (card ids). The streak is the run of consecutive days with `reviewed` ≥ `streak_goal`. |
+| `days/<YYYY-MM-DD>` | that day's review tally, updated after every rating: `reviewed`, `again`, `hard`, `good`, `easy`, `missed` (card ids), `cleared` (nothing left due after the last review), `next_due` (the next date anything will be due), `rest` (the app was opened and nothing was due). A day counts toward the streak if `reviewed` ≥ `streak_goal`, or `cleared` with at least one review; a day with nothing due doesn't break it. |
 | `quizzes/<id>` | personalised quizzes: `title`, `focus`, `hardest`, `created`, `status` (pending \| done \| skipped), `questions`, and once done `results`, `summary` (`score`, `missed`, `accent_slips`, `pulled_forward`), `feedback`; while being taken, `progress` (`i`, `results`) so it can be resumed. The app shuffles multiple-choice options itself. |
 | `checkins/log` | quiz notes: `{entries: [{date, note}]}`, oldest first, last 150 kept |
 | `addjob/*` | the app's in-progress "add words" job (`meta`, text chunks `tNNN`, drafts `dNNN`). Don't edit it from chat; if the learner asks, tell them it's waiting under Add words in the app. |
