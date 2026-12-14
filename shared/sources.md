@@ -28,7 +28,7 @@ Accept anything. If the learner just pastes words, start straight away. Only ask
 1. Pull out unique word–meaning pairs. Keep multi-word phrases together ("por eso", "de vez en cuando").
 2. Keep nouns with their article where the language has gender.
 3. If a meaning is missing, add the most likely meaning in context and mark it with "(added)" when you show the list.
-4. Drop words already in their app's cards, and mention words the learner re-learned so they know you saw them.
+4. Drop words already in their app's cards (match loosely: ignore capitals, accents, punctuation, a leading article and anything in brackets), and mention words the learner re-learned so they know you saw them.
 5. If the input came from a photo or screenshot, show the extracted list and ask "Anything to fix before I make the cards?" Otherwise go straight to making cards.
 
 ## Importing vocabulary the learner already knows
