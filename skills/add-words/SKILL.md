@@ -16,7 +16,7 @@ Plugin root is two folders above this skill's base directory. Read first:
 
 1. **Find the app.** If it doesn't exist, run the setup skill first.
 2. **Read** `coach/profile` and every document in `cards`. Every card's word and meaning is the known vocabulary. Note the struggling words, and the highest card id.
-3. **Get the words** from what they gave you (paste, screenshot, file), as described in `sources.md`. Drop words already in `cards` and mention them. Pick a batch label.
+3. **Get the words** from what they gave you (paste, screenshot, file), as described in `sources.md`. Drop words already in `cards` and mention them. Match loosely: ignore capitals, accents, punctuation, a leading article ("el perro" = "perro") and anything in brackets. Pick a batch label.
 4. **Write one card per new word** in the right card type. Count the learner's words (every `cards` document). Under about 60, recommend basic cards; 60 to 200, a mix; over 200, fill-in-the-blank, because fill-in-the-blank sentences can only use words they already know. Use the profile's `card_style` if they've chosen one, but say so in one line if it doesn't fit their vocabulary size. Write the cards following `card-rules.md` exactly, including "Check before showing": every word around the blank must be in the known list, the batch, or basic function words.
 5. **Show the cards** in chat in the display format from `card-rules.md`.
 6. **Save** them as new `cards/<id>` documents (format in `app-data.md`), ids continuing from the highest, `state: "new"`, `due` today. At most 50 per write.

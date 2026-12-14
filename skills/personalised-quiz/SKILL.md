@@ -11,7 +11,7 @@ Plugin root is two folders above this skill's base directory. Read `<plugin root
 
 ## 1. Look first
 
-Find the app. Read `cards` (known words; struggling words are state `review` with `lapses` ≥ 2 or `difficulty` ≥ 7.5), the end of `checkins/log`, and the newest done quiz (its `summary` and `feedback`).
+Find the app. Read `cards` (known words; struggling words as defined in `app-data.md`: missed in the last three weeks and not yet right twice in a row), the end of `checkins/log`, and the newest done quiz (its `summary` and `feedback`).
 
 ## 2. Ask one question
 

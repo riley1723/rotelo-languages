@@ -13,7 +13,7 @@
 (function () {
   "use strict";
   var $app = document.getElementById("app");
-  var APP_VERSION = "0.14.0";
+  var APP_VERSION = "0.15.0";
   // Feedback goes to the developer's Google Form. Nothing is sent unless the learner presses Submit on the form itself.
   var FEEDBACK_URL = "https://docs.google.com/forms/d/e/1FAIpQLScoqIvrz9x8AZUv9IiFfrPKXZPfoedhq6NBw_K8Mil2kNkSzA/viewform?usp=pp_url&entry.886746754=";
   var S = {
@@ -66,10 +66,82 @@
       return reveal ? '<span class="answer">' + a + "</span>" : '<span class="gap">&nbsp;</span>';
     });
   }
-  function weakCards(limit) {
-    return studyCards().filter(function (c) { return c.state === "review" && ((c.lapses || 0) >= 2 || (c.difficulty || 0) >= 7.5); })
-      .sort(function (a, b) { return ((b.lapses || 0) * 2 + (b.difficulty || 0)) - ((a.lapses || 0) * 2 + (a.difficulty || 0)); })
-      .slice(0, limit || 15);
+  /**
+   * Words that are tripping you up right now: missed (rated Again) in the last 3 weeks and not
+   * answered right twice in a row since. Once you get a word right twice running it drops off,
+   * so the list follows how you're doing now instead of every miss you've ever had.
+   * withOlder tops the list up with long-term tricky words you've reviewed in the last 2 months
+   * (used for Claude's prompts, which want a few struggling words even on a quiet week).
+   */
+  var WEAK_DAYS = 21;
+  function weakCards(limit, withOlder) {
+    var t = today(), since = FSRS.addDays(t, -WEAK_DAYS), docs = S.dayDocs || {}, recent = {};
+    Object.keys(docs).forEach(function (d) {
+      if (d < since || d > t) return;
+      (docs[d].missed || []).forEach(function (id) { var r = recent[id] || (recent[id] = { n: 0, last: "" }); r.n++; if (d > r.last) r.last = d; });
+    });
+    function stillWeak(c) {
+      var r = recent[c.id];
+      if (!r || c.state !== "review") return false;
+      // right_run counts correct answers in a row (from version 0.15). Older cards without it: still weak unless reviewed since the last miss.
+      if (typeof c.right_run === "number") return c.right_run < 2;
+      return (c.last_review || "") <= r.last;
+    }
+    var list = studyCards().filter(stillWeak).sort(function (a, b) {
+      var ra = recent[a.id], rb = recent[b.id];
+      return (rb.n - ra.n) || (rb.last < ra.last ? -1 : rb.last > ra.last ? 1 : 0) || ((b.difficulty || 0) - (a.difficulty || 0));
+    });
+    if (withOlder && list.length < (limit || 15)) {
+      var have = {}; list.forEach(function (c) { have[c.id] = 1; });
+      var old = FSRS.addDays(t, -60);
+      list = list.concat(studyCards().filter(function (c) {
+        return !have[c.id] && c.state === "review" && (c.last_review || "") >= old && !((c.right_run || 0) >= 3) && ((c.lapses || 0) >= 2 || (c.difficulty || 0) >= 7.5);
+      }).sort(function (a, b) { return ((b.lapses || 0) * 2 + (b.difficulty || 0)) - ((a.lapses || 0) * 2 + (a.difficulty || 0)); }));
+    }
+    return list.slice(0, limit || 15);
+  }
+  /** Matching key for a word, so "el perro", "Perro" and "perro (dog)" count as the same word. */
+  var ARTICLE_RE = /^(el|la|los|las|un|una|unos|unas|le|les|der|die|das|ein|eine|il|lo|gli|the|to)\s+/;
+  function wordKey(s) {
+    var k = norm(s).replace(/\s*\([^)]*\)/g, "").replace(/\s*\[[^\]]*\]/g, "").trim();
+    var bare = k.replace(ARTICLE_RE, "");
+    return bare || k;
+  }
+  /** A short message at the bottom of the screen, with an Undo button when undo is given. Survives re-renders. */
+  var toastTimer = null;
+  function toast(msg, undo) {
+    var el = document.getElementById("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    clearTimeout(toastTimer);
+    el.innerHTML = "<span>" + esc(msg) + "</span>" + (undo ? '<button class="toast-undo" id="toast-undo">Undo</button>' : "");
+    el.hidden = false;
+    if (undo) document.getElementById("toast-undo").addEventListener("click", function () { el.hidden = true; clearTimeout(toastTimer); undo(); });
+    toastTimer = setTimeout(function () { el.hidden = true; }, undo ? 10000 : 4000);
+  }
+  function hideToast() { var el = document.getElementById("toast"); if (el) el.hidden = true; clearTimeout(toastTimer); }
+
+  // ------------------------------------------------------- milestones --
+  var WORD_MILESTONES = [25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 10000, 15000, 20000];
+  var STREAK_MILESTONES = [7, 14, 30, 50, 100, 150, 200, 365, 500, 730, 1000];
+  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function reached(list, n) { var r = 0; list.forEach(function (m) { if (n >= m) r = m; }); return r; }
+  /** The milestone to celebrate now, if one has been passed since the last celebration. */
+  function pendingMilestone() {
+    var seen = (S.profile && S.profile.milestones) || {};
+    var w = reached(WORD_MILESTONES, cardList().length);
+    if (w && w > (seen.words || 0)) return { kind: "words", n: w, title: "You know " + fmtNum(w) + " words and phrases!", sub: w >= 1000 ? "That's a real vocabulary. Most everyday conversation runs on the first couple of thousand words." : "Every one of them is a word you can use. Keep going." };
+    var s = streakInfo().n, sm = reached(STREAK_MILESTONES, s);
+    if (sm && sm > (seen.streak || 0)) return { kind: "streak", n: sm, title: sm + "-day streak!", sub: "Little and often is exactly how words stick." };
+    return null;
+  }
+  function markMilestone(m) {
+    var seen = Object.assign({}, (S.profile && S.profile.milestones) || {}); seen[m.kind] = m.n;
+    return setProfile({ milestones: seen });
+  }
+  function celebrateCard(m, noButton) {
+    var bits = "";
+    for (var i = 0; i < 18; i++) bits += '<i style="--x:' + ((i * 37) % 100) + "%;--d:" + ((i * 7) % 10) / 10 + "s;--h:" + ((i * 53) % 360) + '"></i>';
+    return '<div class="card celebrate" role="status"><div class="confetti" aria-hidden="true">' + bits + '</div><div class="party" aria-hidden="true">🎉</div><h1>' + esc(m.title) + '</h1><p class="muted">' + esc(m.sub) + "</p>" + (noButton ? "" : '<div class="row" style="justify-content:center"><button class="btn" id="ms-ok">Nice!</button></div>') + "</div>";
   }
   function dueCards() {
     var t = today();
@@ -207,6 +279,23 @@
       });
     }).catch(function () {});
   }
+  /** Take back one rating from today's tally (Undo in review). */
+  function unqueueDay(g, id) {
+    var t = today(), k = { 1: "again", 2: "hard", 3: "good", 4: "easy" }[g];
+    S.days[t] = Math.max(0, (S.days[t] || 0) - 1);
+    dayQ = dayQ.then(function () {
+      var ref = S.db.doc("days/" + t);
+      return ref.get().then(function (snap) {
+        if (!snap.exists) return;
+        var d = Object.assign({}, snap.data());
+        d.reviewed = Math.max(0, (d.reviewed || 0) - 1); d[k] = Math.max(0, (d[k] || 0) - 1);
+        if (g === 1) { var m = (d.missed || []).slice(), at = m.lastIndexOf(id); if (at >= 0) m.splice(at, 1); d.missed = m; }
+        d.cleared = dueCards().all.length === 0 && d.reviewed > 0; d.next_due = nextDue();
+        S.dayDocs[t] = d;
+        return ref.set(d);
+      });
+    }).catch(function () {});
+  }
   /** The next day anything will be waiting: tomorrow if there are new cards left, otherwise the earliest review. */
   function nextDue() {
     var t = today(), tomorrow = FSRS.addDays(t, 1);
@@ -314,7 +403,7 @@
       learnerLine(),
       "Card style requested: " + (style === "basic" ? "basic cards only" : style === "mixed" ? "cloze where natural, basic otherwise" : "cloze cards (basic only where cloze can't work)") + ".",
       "", "KNOWN words (word = meaning):", knownBlock(2800, allNew), "",
-      "Struggling words: " + (weakCards(10).map(function (c) { return c.word; }).join(", ") || "none"), "",
+      "Struggling words: " + (weakCards(10, true).map(function (c) { return c.word; }).join(", ") || "none"), "",
       "Write one card for EACH of these words, in this order:",
       batch.map(function (w) { return "- " + w.word + " = " + w.meaning; }).join("\n"), "",
       CARD_RULES, "",
@@ -322,7 +411,7 @@
     ].join("\n");
   }
   function quizPrompt(hardest, lastNote) {
-    var weak = weakCards(12);
+    var weak = weakCards(12, true);
     return [
       "Build a short personalised quiz for a language learner.",
       learnerLine(),
@@ -524,6 +613,8 @@
     var noMeaning = missingMeaning().length;
     if (noMeaning && S.sample) html += '<div class="banner"><span><b>' + noMeaning + " card" + (noMeaning === 1 ? " has" : "s have") + ' no meaning yet</b>, so there\'s no clue for ' + (noMeaning === 1 ? "it" : "them") + '. Claude can fill these in.</span><button class="btn" id="h-meanings">Fill them in</button></div>';
     if (backupDue()) html += '<div class="banner warn"><span><b>Back up your progress.</b> ' + (lastBackupTime() ? "Last backup " + esc(fmtWhen(lastBackupTime())) + "." : "You haven't made a backup yet.") + '</span><span class="row" style="margin:0;flex-wrap:nowrap"><button class="btn" id="h-backup">Back up</button><button class="link" id="h-snooze">Not now</button></span></div>';
+    var ms = pendingMilestone();
+    if (ms) html += celebrateCard(ms);
     html += '<div class="card"><h1>' + (due.all.length ? "Ready when you are" : all.length ? "All caught up" : "Let's add your first words") + "</h1>";
     var doneToday = S.days[t] || 0;
     html += '<p class="muted">' + (due.all.length ? (doneToday ? "You've reviewed " + doneToday + " card" + (doneToday === 1 ? "" : "s") + " today. Still to go: " : "") + due.reviews.length + " review" + (due.reviews.length === 1 ? "" : "s") + " and " + due.fresh.length + " new card" + (due.fresh.length === 1 ? "" : "s") + "." :
@@ -536,6 +627,8 @@
     var weak = weakCards(5);
     if (weak.length) html += '<div class="card" style="margin-top:14px"><div class="tag">Keeps tripping you up</div>' + weak.map(function (c) { return "<div><b>" + esc(c.word) + "</b> <span class=\"muted\">" + esc(c.meaning || c.clue || "") + "</span></div>"; }).join("") + "</div>";
     shell(html);
+    var mo = document.getElementById("ms-ok");
+    if (mo) mo.addEventListener("click", function () { mo.disabled = true; markMilestone(ms).then(render, render); });
     var hb = document.getElementById("h-backup");
     if (hb) hb.addEventListener("click", function () { go("settings"); });
     var hm = document.getElementById("h-meanings"); if (hm) hm.addEventListener("click", function () { fixMeanings(missingMeaning(), "home"); });
@@ -676,10 +769,11 @@
   function finishExtract(job) {
     var m = job.meta;
     if (!job.images && (m.imgTotal || 0) > (m.imgDone || 0)) m.skipped.push({ name: (m.imgTotal - (m.imgDone || 0)) + " image group(s)", reason: "not read before the page closed, so add those images again" });
-    var existing = {}; cardList().forEach(function (c) { existing[norm(c.word)] = 1; });
+    // Words you already have (as a card or a known word) are never made again, even written differently ("el perro" / "perro").
+    var existing = {}; cardList().forEach(function (c) { existing[wordKey(c.word)] = 1; });
     var seen = {}, fresh = [], already = [];
     m.words.forEach(function (w) {
-      var k = norm(w.word); if (!k || seen[k]) return; seen[k] = 1;
+      var k = wordKey(w.word); if (!k || seen[k]) return; seen[k] = 1;
       if (existing[k]) already.push(w.word); else fresh.push(w);
     });
     m.already = already; m.words = []; m.chunksTotal = 0; m.chunkDone = 0; job.texts = [];
@@ -1068,10 +1162,11 @@
   // ---- checking the new cards before saving ----
   function viewPreview() {
     var m = S.job.meta, drafts = S.job.drafts, imp = m.mode === "import", knownOnly = !!m.knownOnly;
-    var existing = {}; cardList().forEach(function (c) { var k = norm(c.word); (existing[k] = existing[k] || []).push(c); });
+    var keyOf = imp ? function (w) { return norm(w); } : wordKey;
+    var existing = {}; cardList().forEach(function (c) { var k = keyOf(c.word); (existing[k] = existing[k] || []).push(c); });
     var dupes = [], seen = {};
     var kept = drafts.filter(function (d) {
-      var k = norm(d.word), key = imp ? k + "|" + norm(d.front) : k;
+      var k = keyOf(d.word), key = imp ? k + "|" + norm(d.front) : k;
       if (!k || seen[key]) return false; seen[key] = 1;
       var ex = existing[k];
       d.upgrade = "";
@@ -1094,7 +1189,7 @@
     html += '<p class="small muted">' + esc(m.batch) + " · saved here until you save or discard them, even if you close the page.</p>";
     if (m.note) html += '<p class="muted">' + esc(m.note) + "</p>";
     var known = m.already || [];
-    if (known.length) html += '<p class="small muted">Already in your words: ' + esc(known.slice(0, 40).join(", ")) + (known.length > 40 ? " and " + (known.length - 40) + " more" : "") + "</p>";
+    if (known.length) html += '<p class="small muted">Already in your words, so no new cards for: ' + esc(known.slice(0, 40).join(", ")) + (known.length > 40 ? " and " + (known.length - 40) + " more" : "") + "</p>";
     if (m.skipped && m.skipped.length) html += '<p class="small error">Couldn\'t read: ' + esc(m.skipped.map(function (s) { return s.name + " (" + s.reason + ")"; }).join("; ")) + "</p>";
     var anyAnki = drafts.some(function (d) { return d.sched; }), CAP = 200;
     if (!knownOnly && drafts.length > 1) html += '<div class="row" style="margin:6px 0 10px;align-items:center;gap:8px"><span class="small muted">Set all to</span><select class="mini" id="pv-all"><option value="">…</option>' + levelOptions("", true, false, anyAnki) + "</select></div>";
@@ -1114,9 +1209,19 @@
       return '<div class="item"><div class="head"><span><span class="word">' + esc(d.word) + '</span> <span class="muted">' + esc(d.meaning) + '</span></span><span class="acts">' + acts + "</span></div>" + body + flags + "</div>";
     }).join("") + "</div>";
     if (!drafts.length) html += '<p class="muted">Nothing new to add.</p>';
-    html += '<div class="error" id="d-err" hidden></div><div class="row">' + (drafts.length ? '<button class="btn" id="d-save">Save ' + drafts.length + (knownOnly ? " words" : " cards") + "</button>" : '<button class="btn" id="d-done">Done</button>') + '<button class="btn ghost danger" id="d-discard">Discard</button></div></div>';
+    html += '<div class="error" id="d-err" hidden></div><div class="row">' + (drafts.length ? '<button class="btn" id="d-save">Save ' + drafts.length + (knownOnly ? " word" : " card") + (drafts.length === 1 ? "" : "s") + "</button>" : '<button class="btn" id="d-done">Done</button>') + '<button class="btn ghost danger" id="d-discard">Discard</button></div></div>';
     shell(html);
-    $app.querySelectorAll("[data-rm]").forEach(function (b) { b.addEventListener("click", function () { S.job.drafts.splice(+b.getAttribute("data-rm"), 1); S.editingDraft = null; saveJobDraftsSoon(); render(); }); });
+    $app.querySelectorAll("[data-rm]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var i = +b.getAttribute("data-rm"), job = S.job, d = job.drafts.splice(i, 1)[0];
+        S.editingDraft = null; saveJobDraftsSoon(); render();
+        toast("Removed " + d.word + ".", function () {
+          if (S.job !== job) return;
+          job.drafts.splice(Math.min(i, job.drafts.length), 0, d); saveJobDraftsSoon();
+          if (S.view === "add") render();
+        });
+      });
+    });
     $app.querySelectorAll("[data-lv]").forEach(function (sel) { sel.addEventListener("change", function () { S.job.drafts[+sel.getAttribute("data-lv")].level = sel.value; saveJobDraftsSoon(); }); });
     $app.querySelectorAll("[data-ed]").forEach(function (b) { b.addEventListener("click", function () { S.editingDraft = +b.getAttribute("data-ed"); render(); }); });
     var all = document.getElementById("pv-all");
@@ -1158,7 +1263,10 @@
         if (nAnki) parts.push(nAnki + " kept their Anki schedule");
         if (nLater - nAnki > 0) parts.push((nLater - nAnki) + " scheduled for later, based on how well you know them");
         if (nKnown) parts.push(nKnown + " added as known words (no cards)");
-        shell('<div class="card"><h1>' + cards.length + (knownOnly ? " words added" : " words saved") + '</h1><p class="muted">' +
+        var ms = pendingMilestone();
+        if (ms && ms.kind !== "words") ms = null;
+        if (ms) markMilestone(ms).catch(function () {});
+        shell((ms ? celebrateCard(ms, true) : "") + '<div class="card"><h1>' + cards.length + (knownOnly ? " words added" : " words saved") + '</h1><p class="muted">' +
           (knownOnly ? "They'll be used in your fill-in-the-blank sentences from now on." : esc(parts.join("; ")) + ".") + "</p><div class=\"row\">" +
           (knownOnly ? "" : '<button class="btn" data-go="review">Review now</button>') + '<button class="btn ghost" data-go="add">Add more</button>' +
           (knownOnly ? "" : '<button class="btn ghost" id="d-export">Export these</button>') + "</div></div>");
@@ -1226,8 +1334,10 @@
     var card = R.queue[R.pos];
     var off = R.offset || 0, total = off + graded;
     var meta = card && card.practice ? "Practice on a missed word (not graded)" : "Card " + (off + Math.min(R.pos + 1, graded)) + " of " + total + " today";
-    shell('<div class="row" style="margin:0;justify-content:space-between"><span class="muted small">' + meta + '</span><button class="link" id="r-stop">Finish</button></div><div class="bar"><span style="width:' + ((off + Math.min(R.pos, graded)) / total * 100) + '%"></span></div><div class="card" id="r-card">' + inner + "</div>");
+    var undo = R.last ? '<button class="link" id="r-undo" title="Undo your last answer (U)">↶ Undo “' + esc(R.last.word) + "”</button>" : "";
+    shell('<div class="row" style="margin:0;justify-content:space-between;gap:12px"><span class="muted small">' + meta + '</span><span class="row" style="margin:0;gap:14px">' + undo + '<button class="link" id="r-stop">Finish</button></span></div><div class="bar"><span style="width:' + ((off + Math.min(R.pos, graded)) / total * 100) + '%"></span></div><div class="card" id="r-card">' + inner + "</div>");
     document.getElementById("r-stop").addEventListener("click", function () { finishReview(true); });
+    var ub = document.getElementById("r-undo"); if (ub) ub.addEventListener("click", undoRate);
   }
   function showCard() {
     R.revealed = false; R.busy = false; R.hinted = false; R.given = null; R.editing = false;
@@ -1296,9 +1406,14 @@
     if (R.busy || R.editing || !R.revealed || c.practice) return;
     R.busy = true;
     document.querySelectorAll(".rate").forEach(function (b) { b.disabled = true; });
-    var res = FSRS.schedule(S.cards[c.id] || c, g, today());
-    var fields = { state: res.state, stability: res.stability, difficulty: res.difficulty, reps: res.reps, lapses: res.lapses, last_review: res.last_review, due: res.due };
+    var cur = S.cards[c.id] || c, res = FSRS.schedule(cur, g, today());
+    var fields = { state: res.state, stability: res.stability, difficulty: res.difficulty, reps: res.reps, lapses: res.lapses, last_review: res.last_review, due: res.due,
+      last_grade: g, right_run: g >= 3 ? (cur.right_run || 0) + 1 : 0 };
+    var before = {};
+    Object.keys(fields).forEach(function (k) { before[k] = cur[k] === undefined ? null : cur[k]; });
+    var snapshot = { pos: R.pos, id: c.id, word: c.word, g: g, before: before, queue: R.queue.slice(), practice: R.practice.slice() };
     updateCard(c.id, fields).then(function () {
+      R.last = snapshot;
       R.results.push({ card: c, rating: g });
       queueDay(g, c.id);
       if (g === 1) R.practice.push(c);
@@ -1307,6 +1422,20 @@
       R.busy = false;
       document.querySelectorAll(".rate").forEach(function (b) { b.disabled = false; });
       var e = document.getElementById("r-err"); e.hidden = false; e.textContent = "Couldn't save that answer. Check your connection and tap again.";
+    });
+  }
+  /** Undo the last rating: the card goes back to how it was, the day's tally drops by one, and you see the card again. */
+  function undoRate() {
+    var u = R && R.last;
+    if (!u || R.busy || R.done) return;
+    R.busy = true;
+    updateCard(u.id, u.before).then(function () {
+      unqueueDay(u.g, u.id);
+      R.results.pop(); R.queue = u.queue; R.practice = u.practice; R.pos = u.pos; R.last = null;
+      showCard();
+    }, function () {
+      R.busy = false;
+      toast("Couldn't undo that. Check your connection and try again.");
     });
   }
   function advance() {
@@ -1566,7 +1695,8 @@
     var batches = {}; studyCards().forEach(function (c) { if (c.batch) batches[c.batch] = (batches[c.batch] || "") < c.added ? c.added : batches[c.batch]; });
     var batchList = Object.keys(batches).sort(function (a, b) { return batches[a] < batches[b] ? 1 : -1; });
     var allBatches = {}; all.forEach(function (c) { if (c.batch) allBatches[c.batch] = (allBatches[c.batch] || 0) + 1; });
-    var filters = [["all", "All"], ["new", "New cards"], ["due", "Due now"], ["studied", "Cards you've studied"], ["tricky", "Tricky"], ["known", "Known words (no card)"], ["cloze", "Fill-in-the-blank cards"], ["basic", "Basic cards"], ["nomeaning", "No meaning yet"]]
+    var weakSet = {}; weakCards(100000).forEach(function (c) { weakSet[c.id] = 1; });
+    var filters = [["all", "All"], ["new", "New cards"], ["due", "Due now"], ["studied", "Cards you've studied"], ["tricky", "Tricky right now"], ["known", "Known words (no card)"], ["cloze", "Fill-in-the-blank cards"], ["basic", "Basic cards"], ["nomeaning", "No meaning yet"]]
       .concat(Object.keys(allBatches).sort().map(function (b) { return ["b:" + b, "From: " + b + " (" + allBatches[b] + ")"]; }));
     if (!filters.some(function (f) { return f[0] === S.wordsF; })) S.wordsF = "all";
     var html = '<div class="card"><h1>Your words/phrases</h1>';
@@ -1585,7 +1715,7 @@
       if (f === "new") return c.state === "new";
       if (f === "due") return c.state !== "known" && c.due && c.due <= t;
       if (f === "studied") return c.state === "review";
-      if (f === "tricky") return c.state === "review" && ((c.lapses || 0) >= 2 || (c.difficulty || 0) >= 7.5);
+      if (f === "tricky") return !!weakSet[c.id];
       if (f === "known") return c.state === "known";
       if (f === "cloze" || f === "basic") return c.state !== "known" && c.card_type === f;
       if (f === "nomeaning") return !String(c.meaning || "").trim();
@@ -1605,7 +1735,7 @@
       var rows = shown.slice(0, 300);
       document.getElementById("w-list").innerHTML = rows.map(function (c) {
         var badge = c.state === "known" ? '<span class="badge">known</span>' : c.state === "new" ? '<span class="badge due">new</span>' : c.due <= t ? '<span class="badge due">due</span>' : '<span class="badge">' + esc(fmtDate(c.due)) + "</span>";
-        if (c.state === "review" && ((c.lapses || 0) >= 2 || (c.difficulty || 0) >= 7.5)) badge += ' <span class="badge hard">tricky</span>';
+        if (weakSet[c.id]) badge += ' <span class="badge hard">tricky</span>';
         return '<div class="item" data-item="' + esc(c.id) + '"><div class="head"><span><span class="word">' + esc(c.word) + '</span> <span class="muted">' + esc(c.meaning) + '</span></span><span class="acts">' + badge + ' <button class="mini" data-edit="' + esc(c.id) + '">Edit</button><button class="x" data-del="' + esc(c.id) + '" title="Delete">✕</button></span></div>' +
           (c.card_type === "cloze" ? '<div class="small muted">' + renderCloze(c.front, true) + "</div>" : "") + "</div>";
       }).join("") || '<p class="muted">' + (all.length ? "Nothing matches." : "No words yet.") + "</p>";
@@ -1624,7 +1754,15 @@
       });
       document.querySelectorAll("[data-del]").forEach(function (b) {
         b.addEventListener("click", function () {
-          if (b.dataset.armed) { S.db.doc("cards/" + b.dataset.del).delete().then(function () { delete S.cards[b.dataset.del]; all = all.filter(function (c) { return c.id !== b.dataset.del; }); draw(); }); }
+          if (b.dataset.armed) {
+            var id = b.dataset.del, gone = Object.assign({}, S.cards[id]);
+            S.db.doc("cards/" + id).delete().then(function () {
+              delete S.cards[id]; all = all.filter(function (c) { return c.id !== id; }); draw();
+              toast("Deleted " + gone.word + ".", function () {
+                saveCard(gone).then(function () { all.push(S.cards[id]); all.sort(function (a, b) { return a.word.localeCompare(b.word); }); if (S.view === "words") draw(); toast("Brought back " + gone.word + "."); }, function () { toast("Couldn't bring it back. Check your connection."); });
+              });
+            });
+          }
           else { b.dataset.armed = "1"; b.textContent = "Delete?"; b.style.fontSize = ".8rem"; }
         });
       });
@@ -1662,7 +1800,7 @@
     S.busy = true;
     shell('<div class="card"><h1>' + (everything ? "Clear all " + n + " words/phrases?" : "Delete " + n + " word" + (n === 1 ? "" : "s") + "/phrase" + (n === 1 ? "" : "s") + "?") + "</h1>" +
       (everything ? "" : '<p class="small muted">' + esc(names.join(", ")) + (n > names.length ? " and " + (n - names.length) + " more" : "") + "</p>") +
-      "<p>This deletes " + (everything ? "every word and card" : "them and their cards") + ", including review history. You can only get them back from a backup.</p>" +
+      "<p>This deletes " + (everything ? "every word and card" : "them and their cards") + ", including review history. You can undo it straight afterwards; after that, only a backup brings them back.</p>" +
       (S.profile.backup_notion ? '<p class="small muted">Your Notion backup still has them for now, but it updates to match the next time you add words, review or take a quiz. Download a backup file if you might want them back.</p>' : "") +
       '<div class="stack">' + (S.downloads ? '<button class="btn big" id="cl-backup">Download a backup, then delete</button>' : "") +
       '<button class="btn ghost big danger" id="cl-go">Delete without a backup</button><button class="link" data-go="words">Cancel</button></div><p class="small" id="cl-msg"></p></div>');
@@ -1675,16 +1813,30 @@
     });
   }
   function doDelete(ids, everything) {
+    var gone = ids.map(function (id) { return S.cards[id] ? Object.assign({}, S.cards[id]) : null; }).filter(Boolean);
     progressScreen("Deleting…", "Deleting " + ids.length + " words/phrases.", null);
     pool(ids, function (id) { return S.db.doc("cards/" + id).delete().then(function () { delete S.cards[id]; }); }, 4, function (d, n) { setProgress("Deleted " + d + " of " + n + "…", d / n); })
       .then(function () {
         if (everything) Object.keys(S.quizzes).forEach(function (k) { S.db.doc("quizzes/" + k).update({ status: "skipped" }).catch(function () {}); });
         S.busy = true; S.wordsQ = ""; S.wordsF = "all";
-        shell('<div class="card"><h1>' + (everything ? "All clear" : "Deleted " + ids.length) + '</h1><p class="muted">' + (everything ? "Your words are gone and your settings are unchanged." : "Those words and their cards are gone.") + ' If you made a backup, ⚙ Settings → Restore brings them back.</p><div class="row">' +
-          (everything ? '<button class="btn" data-go="add">Add words</button>' : '<button class="btn" data-go="words">Back to your words</button>') + '<button class="btn ghost" data-go="home">Done</button></div></div>');
+        shell('<div class="card"><h1>' + (everything ? "All clear" : "Deleted " + ids.length) + '</h1><p class="muted">' + (everything ? "Your words are gone and your settings are unchanged." : "Those words and their cards are gone.") + ' Changed your mind? Undo puts them all back, review history included.</p><div class="row">' +
+          '<button class="btn ghost" id="cl-undo">Undo</button>' + (everything ? '<button class="btn" data-go="add">Add words</button>' : '<button class="btn" data-go="words">Back to your words</button>') + '<button class="btn ghost" data-go="home">Done</button></div><p class="small" id="cl-umsg"></p></div>');
+        document.getElementById("cl-undo").addEventListener("click", function () { undoDelete(gone); });
       }, function (e) {
         S.busy = true;
         shell('<div class="card"><h1>Deleting stopped</h1><p class="error">Some were deleted, but it stopped (' + esc((e && e.code) || "error") + '). Try again to delete the rest.</p><div class="row"><button class="btn" data-go="words">Back</button></div></div>');
+      });
+  }
+  function undoDelete(gone) {
+    progressScreen("Bringing them back…", "Restoring " + gone.length + " words/phrases.", null);
+    pool(gone, function (c) { return saveCard(c); }, 4, function (d, n) { setProgress("Restored " + d + " of " + n + "…", d / n); })
+      .then(function () {
+        S.busy = true;
+        shell('<div class="card"><h1>Back again</h1><p class="muted">All ' + gone.length + ' words/phrases are back, with their review history.</p><div class="row"><button class="btn" data-go="words">Your words</button><button class="btn ghost" data-go="home">Done</button></div></div>');
+      }, function () {
+        S.busy = true;
+        shell('<div class="card"><h1>Some didn\'t come back</h1><p class="error">Restoring stopped partway. Check your connection and try again.</p><div class="row"><button class="btn" id="cl-retry">Try again</button></div></div>');
+        document.getElementById("cl-retry").addEventListener("click", function () { undoDelete(gone.filter(function (c) { return !S.cards[c.id]; })); });
       });
   }
   function clean(s) { return String(s || "").replace(/[\t\r\n]+/g, " ").trim(); }
@@ -1934,7 +2086,8 @@
     if (S.view !== "review" || !R || R.done || R.editing) return;
     var tag = (document.activeElement && document.activeElement.tagName) || "";
     if (!R.revealed && (e.key === " " || e.key === "Enter") && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "BUTTON") { e.preventDefault(); reveal(); return; }
-    if (R.revealed && /^[1-4]$/.test(e.key) && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); rate(+e.key); }
+    if (R.revealed && /^[1-4]$/.test(e.key) && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); rate(+e.key); return; }
+    if ((e.key === "u" || e.key === "U") && R.last && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); undoRate(); }
   });
 
   mountFeedbackFab();

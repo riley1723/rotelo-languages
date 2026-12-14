@@ -67,12 +67,12 @@ Paths are `collection/document`. Every write to an existing document needs `ifVe
 - **Basic card**: `card_type: "basic"`, `front` = the target-language word, `back` = its meaning.
 - **Starting familiarity** (`start_level`: seen \| fair \| well, or empty): when the learner says in the app that they already know a word partly, the app starts its card further along the FSRS schedule (first review in about 2 days, 11 days or 6 weeks). From chat, always save new cards as `state: "new"`. If the learner says they already know some of the words fairly well, suggest adding them in the app with "How well do you know these?" set, so the schedule is computed properly.
 - **Editing**: the learner can edit any card in the app (on the new-cards screen, in Words/Phrases, or during a review). From chat you may change `word`, `meaning`, `front`, `back`, `notes` and `card_type` (cloze or basic), keeping exactly one `{{c1::…}}` blank in cloze fronts.
-- Never change `stability`, `difficulty`, `reps`, `lapses` or `last_review` from chat. The app's scheduler owns them. To bring a word into today's review, set only `due` to today's date.
+- Never change `stability`, `difficulty`, `reps`, `lapses`, `last_review`, `last_grade` or `right_run` from chat. The app's scheduler owns them. To bring a word into today's review, set only `due` to today's date.
 
 ## Reading what happened
 
 - **Known words** for writing sentences: `db_list` on `cards` (page through with the cursor). Every document's `word` + `meaning` counts, whatever its state.
-- **Struggling words**: cards in state `review` with `lapses` ≥ 2 or `difficulty` ≥ 7.5, worst first.
+- **Struggling words**: cards in state `review` whose id appears in a `days/<date>` document's `missed` list from the last 21 days, and whose `right_run` (correct answers in a row, from version 0.15) is below 2. Cards without `right_run` count only if their `last_review` is no later than that miss. Most misses first. If that gives only a few, add cards reviewed in the last 60 days with `lapses` ≥ 2 or `difficulty` ≥ 7.5.
 - **Recent reviews**: the last few `days/<date>` documents.
 - **Last quiz**: the newest `quizzes` document with `status: "done"` (its `summary` and `feedback`), and the end of `checkins/log`.
 
