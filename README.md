@@ -5,6 +5,18 @@ A language learning app that sits alongside whatever you learn from (Duolingo, P
 1. Your course teaches the words.
 2. Add or upload them to Rotelo Languages to make smart flashcards and personalised quizzes.
 
+## Install
+
+Add it from this GitHub repository:
+
+1. In Claude (claude.ai or the desktop app), open **Customize** in the sidebar, or go to [claude.ai/customize](https://claude.ai/customize), and open the **Plugins** tab.
+2. Click **Add**, then **Add marketplace**, then **Add from a repository**, and enter `riley1723/rotelo-languages`.
+3. Install **Rotelo Languages** from that marketplace, then say "Set up Rotelo" in a chat.
+
+In Claude Code: `/plugin marketplace add riley1723/rotelo-languages`, then `/plugin install rotelo-languages@rotelo`.
+
+Updates arrive when the version number in this repository goes up.
+
 ## What you get
 
 Download this plugin and ask Claude to set up Rotelo in a new chat. That's it!

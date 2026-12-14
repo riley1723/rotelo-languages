@@ -1,0 +1,14 @@
+{
+  "name": "rotelo",
+  "owner": {
+    "name": "Riley Nicholson",
+    "url": "https://github.com/riley1723"
+  },
+  "plugins": [
+    {
+      "name": "rotelo-languages",
+      "source": "./",
+      "description": "A vocabulary trainer for whatever you learn from: your own app inside Claude with fill-in-the-blank cards, FSRS spaced repetition and personalised quizzes."
+    }
+  ]
+}
